@@ -66,6 +66,10 @@ export function dashboardPage(ctx: PageCtx & { user: User }, d: DashboardData): 
     html`<div class="wrap app-main">
       <div class="page-title"><div><p class="label">${ctx.user.brand_name || ctx.user.email}</p><h1>Dashboard</h1></div>
         <p class="mono small">Plan ${plan.name} · Client sites ${d.clients.length}/${plan.clientSites} · Prospect reports this month ${d.prospectsThisMonth}/${plan.prospectsPerMonth}${plan.id === 'free' ? html` · <a href="/app/billing">Upgrade</a>` : ''}</p></div>
+      ${!ctx.user.email_verified
+        ? html`<div class="notice"><p><strong>Confirm your email</strong> (${ctx.user.email}) to get scan alerts and “prospect opened your report” emails. The link is in your inbox.</p>
+            <form method="post" action="/app/verify/resend">${csrfField(ctx.csrf)}<button class="btn small ghost" type="submit">Send the link again</button></form></div>`
+        : ''}
       ${showOnboarding
         ? html`<section class="panel onboard" aria-labelledby="ob-title"><h2 id="ob-title">Get your first report out</h2><ol>${steps.map(
             ([done, text]) => html`<li class="${done ? 'done' : ''}">${done ? html`<span class="visually-hidden">Done: </span>` : ''}${text}</li>`,

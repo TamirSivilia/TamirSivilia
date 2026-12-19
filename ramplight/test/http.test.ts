@@ -54,7 +54,9 @@ class Agent {
     await this.req('GET', '/signup');
     const res = await this.req('POST', '/signup', { name: 'Studio', email, password: 'a-long-password' });
     assert.equal(res.statusCode, 303, res.body.slice(0, 300));
-    return one<{ id: number }>('SELECT id FROM users WHERE email = ?', email)!.id;
+    const link = outbox.findLast((m) => m.to === email && /confirm your email/i.test(m.subject))!.text.match(/\/verify\?token=[\w-]+/)![0];
+    assert.equal((await this.req('GET', link)).statusCode, 303);
+    return one<{ id: number }>('SELECT id FROM users WHERE email = ? AND email_verified = 1', email)!.id;
   }
 }
 
@@ -86,6 +88,8 @@ test('signup, logout, login, wrong password, password reset', async () => {
   await a.signup('owner@agency.test');
   assert.equal((await a.req('GET', '/app')).statusCode, 200);
   assert.ok(outbox.some((m) => m.to === 'owner@agency.test' && /Welcome/.test(m.subject)));
+  const link = outbox.findLast((m) => m.to === 'owner@agency.test')!.text.match(/\/verify\?token=[\w-]+/)![0];
+  assert.equal((await a.req('GET', link)).statusCode, 400, 'confirmation links are single use');
   const dup = await a.req('POST', '/signup', { email: 'owner@agency.test', password: 'a-long-password' });
   assert.equal(dup.statusCode, 400);
   await a.req('POST', '/logout', {});
@@ -253,4 +257,21 @@ test('prospect report views are counted and alert the agency once a day, ignorin
   const page = await a.req('GET', `/app/sites/${site.id}`);
   assert.match(page.body, /Opened 2 times/);
   assert.match(page.body, /The prospect opened the report/);
+});
+
+test('unconfirmed email addresses never receive alerts', async () => {
+  const a = new Agent();
+  await a.req('GET', '/signup');
+  await a.req('POST', '/signup', { name: 'Typo', email: 'typo@agency.test', password: 'a-long-password' });
+  const userId = one<{ id: number; email_verified: number }>('SELECT id, email_verified FROM users WHERE email = ?', 'typo@agency.test')!;
+  assert.equal(userId.email_verified, 0);
+  const dash = await a.req('GET', '/app');
+  assert.match(dash.body, /Confirm your email/);
+  await a.req('POST', '/app/sites', { kind: 'prospect', name: 'Some Shop', url: `${fixture.origin}/about.html` });
+  await drainQueue();
+  const token = one<{ share_token: string }>('SELECT share_token FROM sites WHERE user_id = ?', userId.id)!.share_token;
+  const before = outbox.length;
+  await app.inject({ url: `/r/${token}`, headers: { 'user-agent': 'Mozilla/5.0 Firefox/140.0' } });
+  assert.equal(outbox.length, before, 'no email to an unconfirmed address');
+  assert.equal(one<{ share_views: number }>('SELECT share_views FROM sites WHERE user_id = ?', userId.id)!.share_views, 1, 'the view is still counted');
 });

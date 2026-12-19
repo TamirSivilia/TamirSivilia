@@ -123,6 +123,19 @@ function statementInputFor(site: Site, owner: User, saved: Partial<StatementInpu
   void owner;
 }
 
+async function sendVerification(user: { id: number; email: string }, welcome: boolean): Promise<void> {
+  const token = randomToken(32);
+  run(`INSERT INTO email_tokens (token_hash, user_id, expires_at) VALUES (?, ?, datetime('now', '+3 days'))`, sha256(token), user.id);
+  const link = `${config.baseUrl}/verify?token=${token}`;
+  await sendMail({
+    to: user.email,
+    subject: welcome ? `Welcome to ${config.appName}: confirm your email` : 'Confirm your email address',
+    text: welcome
+      ? `Your account is ready. Confirm your email so we can send scan alerts and prospect notifications:\n${link}\n\nThe fastest first win: add the client site you maintain most often, then send its report link to the client.\n${config.baseUrl}/app\n`
+      : `Confirm your email address for ${config.appName}:\n${link}\n`,
+  });
+}
+
 const BOT_UA = /bot|crawl|spider|preview|slack|facebookexternalhit|whatsapp|telegram|discord|linkedin|skype|curl|wget|python|headless|monitor|scan/i;
 
 /** Counts real views of a share link and tells the agency the first time a prospect opens it each day. */
@@ -137,6 +150,7 @@ export async function recordShareView(req: FastifyRequest, site: Site, owner: Us
   );
   if (claim.changes === 0) return;
   logEvent(site.id, owner.id, 'report_viewed', 'The prospect opened the report.');
+  if (!owner.email_verified) return; // never email an address nobody has confirmed
   await sendMail({
     to: owner.email,
     subject: `${site.name} just opened your accessibility report`,
@@ -272,7 +286,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     const hash = await hashPassword(body.password!);
     const { lastInsertRowid } = run('INSERT INTO users (email, password_hash, name, brand_name) VALUES (?, ?, ?, ?)', email, hash, name, name);
     createSession(reply, lastInsertRowid);
-    await sendMail({ to: email, subject: `Welcome to ${config.appName}`, text: `Your account is ready.\n\nStart here: ${config.baseUrl}/app\n\nThe fastest first win: add the client site you maintain most often, then send its report link to the client.\n` }).catch(() => {});
+    await sendVerification({ id: lastInsertRowid, email }, true).catch((err) => req.log.error(err));
     return reply.redirect('/app', 303);
   });
 
@@ -319,12 +333,30 @@ export async function buildApp(): Promise<FastifyInstance> {
     return reply.redirect('/app', 303);
   });
 
+  app.get('/verify', async (req, reply) => {
+    const token = str((req.query as Body).token, 100);
+    const row = one<{ user_id: number }>(`SELECT user_id FROM email_tokens WHERE token_hash = ? AND expires_at > datetime('now')`, sha256(token));
+    if (!row) return sendPage(reply, messagePage(ctxOf(req), 'Link expired', 'This confirmation link has expired or was already used. Sign in and ask for a new one from the dashboard.', 400).body, 400);
+    run('UPDATE users SET email_verified = 1 WHERE id = ?', row.user_id);
+    run('DELETE FROM email_tokens WHERE user_id = ?', row.user_id);
+    return reply.redirect(req.user ? '/app?verified=1' : '/login', 303);
+  });
+
+  app.post('/app/verify/resend', { config: { rateLimit: { max: 3, timeWindow: '1 hour' } } }, async (req, reply) => {
+    const user = requireUser(req, reply);
+    if (!user) return;
+    if (!user.email_verified) await sendVerification(user, false).catch((err) => req.log.error(err));
+    return reply.redirect('/app?resent=1', 303);
+  });
+
   // ---- Agency app ------------------------------------------------------------
   app.get('/app', async (req, reply) => {
     const user = requireUser(req, reply);
     if (!user) return;
     const hasScan = Boolean(one(`SELECT 1 FROM scans WHERE user_id = ? AND kind = 'site' AND status = 'done'`, user.id));
-    return sendPage(reply, dashboardPage({ ...ctxOf(req), user }, { clients: siteRows(user.id, 'client'), prospects: siteRows(user.id, 'prospect'), prospectsThisMonth: prospectsThisMonth(user.id), hasScan }));
+    const q = req.query as Body;
+    const flash = q.verified ? { kind: 'good' as const, text: 'Email confirmed. Alerts are on.' } : q.resent ? { kind: 'info' as const, text: 'We sent a new confirmation link.' } : null;
+    return sendPage(reply, dashboardPage({ ...ctxOf(req), user, flash }, { clients: siteRows(user.id, 'client'), prospects: siteRows(user.id, 'prospect'), prospectsThisMonth: prospectsThisMonth(user.id), hasScan }));
   });
 
   app.post('/app/sites', async (req, reply) => {

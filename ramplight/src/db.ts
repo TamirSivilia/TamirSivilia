@@ -34,6 +34,11 @@ CREATE TABLE IF NOT EXISTS password_resets (
   expires_at TEXT NOT NULL,
   used INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS email_tokens (
+  token_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS sites (
   id INTEGER PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -143,6 +148,7 @@ function migrate(): void {
   const sites = cols('sites');
   if (!sites.has('share_views')) db.exec('ALTER TABLE sites ADD COLUMN share_views INTEGER NOT NULL DEFAULT 0');
   if (!sites.has('last_viewed_at')) db.exec('ALTER TABLE sites ADD COLUMN last_viewed_at TEXT');
+  if (!cols('users').has('email_verified')) db.exec('ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0');
   if (!sites.has('last_view_notified_at')) db.exec('ALTER TABLE sites ADD COLUMN last_view_notified_at TEXT');
 }
 
@@ -174,6 +180,7 @@ export interface User {
   brand_color: string;
   brand_cta_url: string;
   onboarded: number;
+  email_verified: number;
   created_at: string;
 }
 

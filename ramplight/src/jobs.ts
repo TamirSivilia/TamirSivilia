@@ -130,7 +130,7 @@ async function notifyRegressions(scan: Scan, diff: IssueDiff): Promise<void> {
   if (problems.length === 0) return;
   const site = one<Site>('SELECT * FROM sites WHERE id = ?', scan.site_id!);
   const user = site && one<User>('SELECT * FROM users WHERE id = ?', site.user_id);
-  if (!site || !user) return;
+  if (!site || !user || !user.email_verified) return;
   await sendMail({
     to: user.email,
     subject: `${site.name}: ${problems.length} new accessibility issue${problems.length === 1 ? '' : 's'}`,

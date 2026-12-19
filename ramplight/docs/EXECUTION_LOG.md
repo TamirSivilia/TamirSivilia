@@ -30,6 +30,7 @@ See RESEARCH.md §2. Runner-up: COI tracking for small property managers (real p
 - SSRF guard with connect-time DNS validation; all browser requests refetched through it; size/time budgets.
 - Accounts (scrypt, hashed session tokens, reset flow), CSRF, rate limits, CSP and security headers, tenant isolation.
 - Dashboard with onboarding checklist, client sites and prospects, plan limits, site pages with issue status (open/fixed/regressed), evidence log + CSV export, scan history, monitoring scheduler with regression emails.
+- Email confirmation on signup; alerts only go to confirmed addresses (added in the improvement pass).
 - Prospect report view tracking with a once-a-day "prospect opened your report" email (added in the improvement pass).
 - White-label share pages with brand CSS, booking CTA for prospects, print-to-PDF.
 - Accessibility statement generator in six languages, hosted statement page.
@@ -38,7 +39,7 @@ See RESEARCH.md §2. Runner-up: COI tracking for small property managers (real p
 - Docker image (Playwright base, non-root, health check, production config guard).
 
 ### Test results (all run in this session)
-- `npm test`: **26/26 pass** (unit, real-browser scans, HTTP flows, Stripe webhooks, scheduler, view alerts, axe on own pages at 1280px and 360px).
+- `npm test`: **27/27 pass** (unit, real-browser scans, HTTP flows, Stripe webhooks, scheduler, view alerts, axe on own pages at 1280px and 360px).
 - `tsc --noEmit`: clean.
 - Own pages: 0 axe WCAG 2.2 A/AA violations on 9 pages at 1280px and 360px, no horizontal overflow (after fixing 3 real issues the test found: grid overflow at 360px, wrapping price rows, keyboard access to scrollable tables).
 - Bugs found by tests and fixed: `ftp://` input was rewritten into an https URL instead of being refused; hero CTA below the fold; "4.5:1" statement rendered tiny (CSS specificity).
@@ -49,7 +50,7 @@ See RESEARCH.md §2. Runner-up: COI tracking for small property managers (real p
 1. **No customer validation.** Willingness to pay is inferred from competitor pricing and agency retainer pricing, not from conversations. Highest-priority risk.
 2. Name "Ramplight" not trademark-checked; "RAMP" is an Accessible Web product name.
 3. Daily full-site monitoring is costly at Studio scale (DEPLOYMENT.md capacity table).
-4. No email verification and no 2FA yet (SECURITY.md).
+4. No 2FA yet; rate limits are per-process (SECURITY.md).
 5. Statement translations (DE/FR/ES/NL/IT) were written by the builder, not reviewed by native speakers or lawyers.
 6. Legal pages are templates; company details are placeholders.
 7. Automated checks miss many issues; customers may still expect certainty.
@@ -68,8 +69,7 @@ Code, image and docs are ready. Blocked only on owner actions: domain, hosting a
 4. Start outbound: 15 personalised emails/day using `docs/marketing/outreach.md`; book 20 agency conversations in 3 weeks.
 
 **Build (next session):**
-1. Email verification on signup.
-2. Monthly client summary email the agency can forward (retention).
-3. "Changed pages daily, full site weekly" monitoring to cut scan cost.
-4. Affiliate/referral tracking (20% recurring).
-5. SEO guide pages generated from `src/rules.ts`.
+1. Monthly client summary email the agency can forward (retention).
+2. "Changed pages daily, full site weekly" monitoring to cut scan cost.
+3. Affiliate/referral tracking (20% recurring).
+4. SEO guide pages generated from `src/rules.ts`.

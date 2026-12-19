@@ -18,7 +18,7 @@ Chromium: set `CHROMIUM_PATH`, or run `npx playwright install chromium` once (pl
 ## Test
 
 ```bash
-npm test          # 26 tests: unit, real-browser scans of fixture sites, HTTP flows, Stripe webhooks, axe on our own pages
+npm test          # 27 tests: unit, real-browser scans of fixture sites, HTTP flows, Stripe webhooks, axe on our own pages
 npm run typecheck
 ```
 

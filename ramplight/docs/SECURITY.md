@@ -8,6 +8,7 @@
 | Resource abuse via scans | Per-resource 8 MB cap after decompression, 40 MB per page, 25 s navigation timeout, 45 s axe timeout, page caps per plan, free scans rate-limited per IP | partially (limits) |
 | Stored XSS from scanned HTML snippets or user input | All output through an auto-escaping template tag; URLs in attributes filtered to http(s); colours to `#hex`; strict CSP (`script-src 'self'`, `style-src 'self'`, no inline) | `test/unit.test.ts`, CSP verified in a real browser |
 | CSRF | Per-browser random token cookie (HttpOnly, SameSite=Lax) that every POST must echo; foreign `Origin` rejected | `test/http.test.ts` |
+| Alerts to a mistyped address | Email confirmation (3-day single-use link); regression and "report opened" alerts only go to confirmed addresses | `test/http.test.ts` |
 | Account takeover | scrypt (N=32768) password hashes; 256-bit session tokens stored only as SHA-256; sessions revoked on password reset; single-use 1-hour reset tokens; constant-time comparisons; dummy hash on unknown emails to avoid timing leaks; login/signup/reset rate limits | `test/http.test.ts` |
 | Tenant isolation | Every app query is scoped by `user_id`; share pages use unguessable 144-bit tokens | `test/http.test.ts` (intruder test) |
 | Payment tampering | Plans change only from Stripe webhooks with verified signatures (5-minute tolerance) and idempotent event IDs; hosted Checkout, no card data here | `test/http.test.ts`, `test/unit.test.ts` |
@@ -23,7 +24,6 @@
 
 ## Known gaps
 
-- No email verification on signup (a typo'd email can't reset its password). Add before public launch.
 - No 2FA. Acceptable for v1; add TOTP when agencies ask.
 - Rate limits are in-process memory; with several web instances, move them to a shared store.
 - The scanner executes the scanned site's JavaScript in Chromium. A Chromium zero-day could escape the renderer; the sandbox, non-root user and egress firewall limit the blast radius.
