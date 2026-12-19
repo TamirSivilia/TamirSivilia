@@ -1,0 +1,30 @@
+{
+  "name": "ramplight",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Accessibility prospecting, monitoring and white-label reporting for web agencies",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.ts",
+    "dev": "node --disable-warning=ExperimentalWarning --watch src/server.ts",
+    "worker": "node --disable-warning=ExperimentalWarning src/worker.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --disable-warning=ExperimentalWarning --test --test-concurrency=1 test/*.test.ts"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.6",
+    "@fastify/formbody": "^9.0.2",
+    "@fastify/rate-limit": "^11.3.0",
+    "@fastify/static": "^11.0.0",
+    "axe-core": "^4.14.1",
+    "fastify": "^5.12.10",
+    "playwright-core": "1.63.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}
