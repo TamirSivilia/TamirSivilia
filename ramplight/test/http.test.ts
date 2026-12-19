@@ -231,3 +231,26 @@ test('free public scan: validation, SSRF refusal message, result page', async ()
   assert.match(done.body, /What we found/);
   assert.match(done.body, /Images have no text alternative/);
 });
+
+test('prospect report views are counted and alert the agency once a day, ignoring bots and the owner', async () => {
+  const a = new Agent();
+  const userId = await a.signup('views@agency.test');
+  await a.req('POST', '/app/sites', { kind: 'prospect', name: 'Acme Bakery', url: `${fixture.origin}/about.html` });
+  await drainQueue();
+  const site = one<{ id: number; share_token: string }>('SELECT id, share_token FROM sites WHERE user_id = ?', userId)!;
+  const alerts = () => outbox.filter((m) => m.to === 'views@agency.test' && /opened your accessibility report/.test(m.subject)).length;
+
+  await a.req('GET', `/r/${site.share_token}`); // the agency itself
+  await app.inject({ url: `/r/${site.share_token}`, headers: { 'user-agent': 'Slackbot-LinkExpanding 1.0' } });
+  assert.equal(one<{ share_views: number }>('SELECT share_views FROM sites WHERE id = ?', site.id)!.share_views, 0);
+  assert.equal(alerts(), 0);
+
+  const browser = { 'user-agent': 'Mozilla/5.0 (Macintosh) Safari/605.1.15' };
+  await app.inject({ url: `/r/${site.share_token}`, headers: browser });
+  await app.inject({ url: `/r/${site.share_token}`, headers: browser });
+  assert.equal(one<{ share_views: number }>('SELECT share_views FROM sites WHERE id = ?', site.id)!.share_views, 2);
+  assert.equal(alerts(), 1, 'one alert per day, not per view');
+  const page = await a.req('GET', `/app/sites/${site.id}`);
+  assert.match(page.body, /Opened 2 times/);
+  assert.match(page.body, /The prospect opened the report/);
+});

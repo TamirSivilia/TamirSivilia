@@ -133,7 +133,17 @@ export function initDb(path: string): DatabaseSync {
   db = new DatabaseSync(path);
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
   db.exec(SCHEMA);
+  migrate();
   return db;
+}
+
+/** Additive migrations for databases created by earlier versions. */
+function migrate(): void {
+  const cols = (table: string) => new Set((db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name));
+  const sites = cols('sites');
+  if (!sites.has('share_views')) db.exec('ALTER TABLE sites ADD COLUMN share_views INTEGER NOT NULL DEFAULT 0');
+  if (!sites.has('last_viewed_at')) db.exec('ALTER TABLE sites ADD COLUMN last_viewed_at TEXT');
+  if (!sites.has('last_view_notified_at')) db.exec('ALTER TABLE sites ADD COLUMN last_view_notified_at TEXT');
 }
 
 export function tx<T>(fn: () => T): T {
@@ -178,6 +188,9 @@ export interface Site {
   share_token: string;
   statement_json: string | null;
   created_at: string;
+  share_views: number;
+  last_viewed_at: string | null;
+  last_view_notified_at: string | null;
 }
 
 export interface Scan {

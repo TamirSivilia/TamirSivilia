@@ -27,14 +27,14 @@ function siteTable(rows: SiteRow[], caption: string, kind: 'client' | 'prospect'
   if (!rows.length) return html``;
   return html`<div class="table-wrap" role="region" aria-label="${caption}" tabindex="0"><table>
     <caption>${caption}</caption>
-    <thead><tr><th scope="col">Site</th><th scope="col" class="num">Score</th><th scope="col" class="num">Open issue types</th><th scope="col">Last scan</th>${kind === 'client' ? html`<th scope="col">Monitoring</th>` : ''}</tr></thead>
+    <thead><tr><th scope="col">Site</th><th scope="col" class="num">Score</th><th scope="col" class="num">Open issue types</th><th scope="col">Last scan</th>${kind === 'client' ? html`<th scope="col">Monitoring</th>` : html`<th scope="col" class="num">Report opened</th>`}</tr></thead>
     <tbody>${rows.map(
       (s) => html`<tr>
         <th scope="row"><a href="/app/sites/${s.id}">${s.name}</a><br><span class="mono small muted">${s.url}</span></th>
         <td class="num">${scoreBadge(s.last_score)}</td>
         <td class="num">${s.last_scan_at ? s.open_issues : '–'}</td>
         <td>${s.last_scan_at ? fmtDay(s.last_scan_at) : 'Not scanned yet'}</td>
-        ${kind === 'client' ? html`<td>${s.monitor === 'off' ? 'Off' : s.monitor === 'daily' ? 'Daily' : 'Weekly'}</td>` : ''}
+        ${kind === 'client' ? html`<td>${s.monitor === 'off' ? 'Off' : s.monitor === 'daily' ? 'Daily' : 'Weekly'}</td>` : html`<td class="num">${s.share_views ? `${s.share_views}×` : 'No'}</td>`}
       </tr>`,
     )}</tbody></table></div>`;
 }
@@ -150,6 +150,7 @@ export function sitePage(ctx: PageCtx & { user: User }, d: SitePageData): string
             <p class="small">${plan.whiteLabel ? 'Read-only report with your branding. No login needed.' : 'Read-only report. Upgrade to put your own logo on it.'}</p>
             <div class="field"><label for="share-url">Report link</label><input id="share-url" type="text" readonly value="${shareUrl}"></div>
             <button class="btn small ghost" type="button" data-copy="#share-url" hidden>Copy link</button>
+            <p class="small muted">${site.share_views ? `Opened ${site.share_views} time${site.share_views === 1 ? '' : 's'}, last ${fmtDate(site.last_viewed_at)}.` : 'Not opened yet.'}${isClient ? '' : ' You get an email when the prospect opens it.'}</p>
           </section>
           ${!isClient
             ? html`<section class="panel" aria-labelledby="pitch-title"><h2 id="pitch-title">First email</h2>

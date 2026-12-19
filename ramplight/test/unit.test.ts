@@ -122,3 +122,12 @@ test('lapsed subscriptions fall back to free limits', () => {
   assert.equal(planFor({ plan: 'bogus', plan_status: 'active' }).id, 'free');
   assert.equal(planFor(null).id, 'free');
 });
+
+test('yearly Stripe prices map back to their plan', async () => {
+  const { config } = await import('../src/config.ts');
+  const { planForPrice } = await import('../src/billing.ts');
+  config.stripe.prices.agency_yearly = 'price_agency_year';
+  assert.equal(planForPrice('price_agency_year'), 'agency');
+  assert.equal(planForPrice('price_unknown'), null);
+  config.stripe.prices.agency_yearly = '';
+});

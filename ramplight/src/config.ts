@@ -34,6 +34,9 @@ export const config = {
       freelancer: env.STRIPE_PRICE_FREELANCER ?? '',
       agency: env.STRIPE_PRICE_AGENCY ?? '',
       studio: env.STRIPE_PRICE_STUDIO ?? '',
+      freelancer_yearly: env.STRIPE_PRICE_FREELANCER_YEARLY ?? '',
+      agency_yearly: env.STRIPE_PRICE_AGENCY_YEARLY ?? '',
+      studio_yearly: env.STRIPE_PRICE_STUDIO_YEARLY ?? '',
     } as Record<string, string>,
   },
 

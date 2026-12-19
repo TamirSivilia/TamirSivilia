@@ -123,6 +123,27 @@ function statementInputFor(site: Site, owner: User, saved: Partial<StatementInpu
   void owner;
 }
 
+const BOT_UA = /bot|crawl|spider|preview|slack|facebookexternalhit|whatsapp|telegram|discord|linkedin|skype|curl|wget|python|headless|monitor|scan/i;
+
+/** Counts real views of a share link and tells the agency the first time a prospect opens it each day. */
+export async function recordShareView(req: FastifyRequest, site: Site, owner: User): Promise<void> {
+  if (req.user?.id === owner.id) return; // the agency looking at its own link
+  if (BOT_UA.test(String(req.headers['user-agent'] ?? ''))) return; // link unfurlers and scanners
+  run(`UPDATE sites SET share_views = share_views + 1, last_viewed_at = datetime('now') WHERE id = ?`, site.id);
+  const claim = run(
+    `UPDATE sites SET last_view_notified_at = datetime('now')
+     WHERE id = ? AND kind = 'prospect' AND (last_view_notified_at IS NULL OR last_view_notified_at < datetime('now', '-1 day'))`,
+    site.id,
+  );
+  if (claim.changes === 0) return;
+  logEvent(site.id, owner.id, 'report_viewed', 'The prospect opened the report.');
+  await sendMail({
+    to: owner.email,
+    subject: `${site.name} just opened your accessibility report`,
+    text: `Someone opened the report link for ${site.name} (${site.url}).\n\nA good moment for a short follow-up. Your draft email and the report are here:\n${config.baseUrl}/app/sites/${site.id}\n\nViews are approximate: link previews and bots are ignored, forwarded links count.`,
+  }).catch((err) => req.log.error(err));
+}
+
 function csvCell(v: string): string {
   const safe = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v; // stop formula injection in spreadsheets
   return `"${safe.replace(/"/g, '""')}"`;
@@ -219,6 +240,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.get('/r/:token', async (req, reply) => {
     const s = sharedSite(req);
     if (!s) return reply.callNotFound();
+    await recordShareView(req, s.site, s.owner);
     const scan = latestDoneScan(s.site.id);
     const d = scan ? scanDetails(scan.id) : { findings: [], pages: [] };
     return sendPage(reply, shareReportPage(ctxOf(req, { user: null }), s.owner, s.site, scan, d.findings, d.pages));
